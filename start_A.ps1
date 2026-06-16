@@ -1,0 +1,1 @@
+powershell.exe -Command { $env:REALM_ISSUER = "https://dil-john-poc.saas-prod.otc.intension.eu/realms/hinterland"; $env:TRUST_REGISTER_JSON = "TRUST_REGISTER_A.json"; poetry run uvicorn src.proxy_api:app --host 0.0.0.0 --port 8070 }

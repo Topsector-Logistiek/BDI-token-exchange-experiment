@@ -1,0 +1,7 @@
+{
+  "PortOfRotterdam.nl": {
+    "oauth_url": "https://dil-mary-poc.saas-prod.otc.intension.eu/realms/nlrtm",
+    "client_id": "proxy-hinterland-in-nlrtm",
+    "client_secret" : "lIjGB41fD0g9uuKuLnS0OqPPQtyD6MxF"
+  }
+}

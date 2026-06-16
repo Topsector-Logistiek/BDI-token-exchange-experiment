@@ -1,0 +1,86 @@
+trigger:
+- main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+name: $(Build.DefinitionName)_$(Year:yyyy).$(Month).$(DayOfMonth)$(Rev:.r)
+
+variables:
+  - group: iamlab-core-iac-variables 
+
+stages:
+# This only works on main because sonarqube can only test main branch
+- stage: Test
+  jobs:
+  - job: SonarQubeAnalysis
+    steps:
+      - script: |
+          echo "Building with image tag: $(shortHash)-$(Build.BuildId)"
+        displayName: 'Display Image Tag'
+      - checkout: self
+        persistCredentials: true
+        path: 'application'
+        workspaceRepo: true
+      - task: SonarQubePrepare@8
+        inputs:
+          SonarQube: 'sonarqube_rev'
+          scannerMode: 'cli'
+          configMode: 'manual'
+          cliProjectKey: 'iAMLAB_iamlab-tsl-bdi-token-xchange_684e27de-dbf5-4305-9ab4-1c0d1f4f224d'
+          cliSources: '.'
+      - task: SonarQubeAnalyze@8
+        inputs:
+          jdkversion: 'JAVA_HOME_17_X64'
+      - task: SonarQubePublish@8
+        inputs:
+          pollingTimeoutSec: '300'
+
+- stage: Build
+  jobs:
+  - job: BuildAndPush
+    displayName: Build and Push Docker Image
+    steps:
+    - checkout: self
+      persistCredentials: true
+      path: 'application'
+      workspaceRepo: true
+    - checkout: git://iAMLAB/iamlab-demostate
+      persistCredentials: true
+      path : 'helm-repo'
+    - script: |
+        # Extract the project name from Build.Repository.Name
+        echo "##vso[task.setvariable variable=PROJECT_NAME]$(echo $(Build.Repository.Name) | cut -d'/' -f2)"
+        echo "##vso[task.setvariable variable=shortHash]${BUILD_SOURCEVERSION:0:7}"
+        echo "PROJECT_NAME: $(PROJECT_NAME)"
+        echo "ACR_NAME: $(ACR_NAME)"
+        echo "Build.BuildId: $(Build.BuildId)"
+      displayName: 'Set project variables'
+    - task: Docker@2
+      displayName: 'Build and Push Frontend Docker Image'
+      inputs:
+        containerRegistry: $(ACR_NAME)
+        repository: $(PROJECT_NAME)
+        command: buildAndPush
+        Dockerfile: 'Dockerfile'
+        tags: |
+          $(shortHash)-$(Build.BuildId)
+
+    - task: Bash@3
+      displayName: 'Update Helm Chart Versions'
+      inputs:
+        targetType: 'inline'
+        script: |
+          cd ../helm-repo
+          # Using the variable that was set earlier
+          echo "Using PROJECT_NAME: $(PROJECT_NAME)"
+          
+          # Update the frontend image tag in the values.yaml file
+          sed -i 's/tag: .*/tag: "$(shortHash)-$(Build.BuildId)"/' k8s-applications/$PROJECT_NAME/values.yaml
+                    
+          # Commit and push the changes
+          git config user.name "iAMLAB CI"
+          git config user.email "NLGENIAMLAB@cgi.com"
+          git add k8s-applications/$PROJECT_NAME/values.yaml
+          git commit -m "Update image tags to $(shortHash)-$(Build.BuildId) [skip ci]"
+          git push origin HEAD:main
