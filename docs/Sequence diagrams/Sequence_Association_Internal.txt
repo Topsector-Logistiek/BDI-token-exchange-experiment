@@ -1,0 +1,17 @@
+title Association internal
+
+participant Client A
+participant XChange Proxy A
+participant Keycloak A
+
+
+Client A->XChange Proxy A:Request token
+activate Client A
+
+activate XChange Proxy A
+XChange Proxy A->XChange Proxy A:Consult trustregister
+XChange Proxy A->Keycloak A:Request token
+activate Keycloak A
+XChange Proxy A<--Keycloak A:Returns signed token
+
+Client A<--XChange Proxy A:Returns signed token

@@ -1,0 +1,35 @@
+title Association overarching
+
+participant Client A
+participant XChange Proxy A
+participant Keycloak A
+
+
+participant XChange Proxy B
+participant Keycloak B
+Client A->XChange Proxy A:Request token
+activate Client A
+
+activate XChange Proxy A
+XChange Proxy A->XChange Proxy A:Consult trustregister
+XChange Proxy A->Keycloak A:Request token
+activate Keycloak A
+XChange Proxy A<--Keycloak A:Returns signed token
+
+
+deactivateafter Keycloak A
+XChange Proxy A->XChange Proxy B:Request token
+activate XChange Proxy B
+
+XChange Proxy B->Keycloak B:Request token
+activate Keycloak B
+
+XChange Proxy B<--Keycloak B:Return signed token
+
+deactivateafter Keycloak B
+XChange Proxy A<--XChange Proxy B:Return signed token
+deactivateafter XChange Proxy A
+
+deactivateafter XChange Proxy B
+
+Client A<--XChange Proxy A:Return signed token
